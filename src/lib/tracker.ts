@@ -1,6 +1,8 @@
 // Prayer tracker — daily check-offs persisted in localStorage.
 // No account, no network: one key per local day.
 
+import { getZonedParts } from "./time";
+
 export const TRACKED_PRAYERS = [
   "Fajr",
   "Dhuhr",
@@ -22,9 +24,20 @@ export function dayStr(d = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
-function shiftDay(base: Date, delta: number): string {
-  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + delta);
-  return dayStr(d);
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Day key in the prayer location's timezone (device-local when no tz). */
+export function dayStrInZone(tz: string | undefined, now = new Date()): string {
+  if (!tz) return dayStr(now);
+  const p = getZonedParts(tz, now);
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
+}
+
+/** Shift a YYYY-MM-DD key without any local-DST ambiguity. */
+export function shiftDayKey(key: string, delta: number): string {
+  const [y, m, d] = key.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + delta));
+  return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
 }
 
 const EMPTY: DayRecord = {
@@ -55,7 +68,8 @@ export function saveDay(key: string, record: DayRecord): void {
 }
 
 export function togglePrayer(key: string, prayer: TrackedPrayer): DayRecord {
-  const next = { ...loadDay(key), [prayer]: !loadDay(key)[prayer] };
+  const current = loadDay(key);
+  const next = { ...current, [prayer]: !current[prayer] };
   saveDay(key, next);
   return next;
 }
@@ -76,32 +90,35 @@ export interface WeekDay {
   isToday: boolean;
 }
 
-/** Last 7 days ending today, for the week strip. */
-export function loadWeek(now = new Date()): WeekDay[] {
-  const today = dayStr(now);
+/** Last 7 days ending at `todayKey`, for the week strip. */
+export function loadWeek(todayKey = dayStr()): WeekDay[] {
   return Array.from({ length: 7 }, (_, i) => {
-    const key = shiftDay(now, i - 6);
+    const key = shiftDayKey(todayKey, i - 6);
     const record = loadDay(key);
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (i - 6));
+    const d = new Date(`${key}T12:00:00Z`);
     return {
       key,
-      label: d.toLocaleDateString(undefined, { weekday: "narrow" }),
+      label: d.toLocaleDateString(undefined, {
+        weekday: "narrow",
+        timeZone: "UTC",
+      }),
       done: dayCount(record),
       complete: isComplete(record),
-      isToday: key === today,
+      isToday: i === 6,
     };
   });
 }
 
-/** Consecutive complete days. If today isn't complete yet, streak counts from yesterday. */
-export function currentStreak(now = new Date()): number {
+/** Consecutive complete days. If today isn't complete yet, count from yesterday. */
+export function currentStreak(todayKey = dayStr()): number {
   let streak = 0;
-  let offset = isComplete(loadDay(dayStr(now))) ? 0 : -1;
+  let key = isComplete(loadDay(todayKey))
+    ? todayKey
+    : shiftDayKey(todayKey, -1);
   for (;;) {
-    const record = loadDay(shiftDay(now, offset));
-    if (!isComplete(record)) break;
+    if (!isComplete(loadDay(key))) break;
     streak++;
-    offset--;
+    key = shiftDayKey(key, -1);
     if (streak > 3650) break; // sanity cap
   }
   return streak;

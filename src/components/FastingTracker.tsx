@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { CheckIcon } from "./Icons";
-import { dayStr } from "../lib/tracker";
+import { useNow } from "../hooks/useNow";
+import { dayStrInZone } from "../lib/tracker";
 import {
   loadFast,
   ramadanDayKeys,
@@ -9,17 +10,22 @@ import {
 } from "../lib/fasting";
 import type { RamadanRange } from "../lib/islamicEvents";
 
-export default function FastingTracker({ range }: { range: RamadanRange }) {
+export default function FastingTracker({
+  range,
+  tz,
+}: {
+  range: RamadanRange;
+  tz?: string;
+}) {
   const keys = useMemo(
     () => ramadanDayKeys(range.startISO, range.endISO),
     [range.startISO, range.endISO],
   );
-  const today = dayStr();
+  const now = useNow(60000);
+  const today = dayStrInZone(tz, new Date(now));
   const [log, setLog] = useState<Record<string, FastStatus | null>>(() => {
     const init: Record<string, FastStatus | null> = {};
-    for (const k of ramadanDayKeys(range.startISO, range.endISO)) {
-      init[k] = loadFast(k);
-    }
+    for (const k of keys) init[k] = loadFast(k);
     return init;
   });
 

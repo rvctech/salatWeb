@@ -1,31 +1,33 @@
 import { useMemo } from "react";
 import { FajrIcon, MaghribIcon } from "./Icons";
-import { parseHM } from "../lib/api";
+import { formatHM, getZonedParts, parseHM } from "../lib/api";
 import { ramadanDayNumber, type RamadanRange } from "../lib/islamicEvents";
 
 interface Props {
   fajr: string;
   maghrib: string;
   range: RamadanRange;
+  h12: boolean;
+  tz?: string;
 }
 
-function formatHM(h: number, m: number): string {
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
-export default function FastingCard({ fajr, maghrib, range }: Props) {
+export default function FastingCard({ fajr, maghrib, range, h12, tz }: Props) {
   const info = useMemo(() => {
     const f = parseHM(fajr);
     const g = parseHM(maghrib);
     let mins = g.h * 60 + g.m - (f.h * 60 + f.m);
     if (mins < 0) mins += 24 * 60;
     return {
-      fajrLabel: formatHM(f.h, f.m),
-      maghribLabel: formatHM(g.h, g.m),
+      fajrLabel: formatHM(f.h, f.m, h12),
+      maghribLabel: formatHM(g.h, g.m, h12),
       length: `${Math.floor(mins / 60)}h ${mins % 60}m`,
-      day: ramadanDayNumber(range),
+      day: (() => {
+        const p = tz ? getZonedParts(tz) : null;
+        const today = p ? new Date(p.year, p.month - 1, p.day) : new Date();
+        return ramadanDayNumber(range, today);
+      })(),
     };
-  }, [fajr, maghrib, range]);
+  }, [fajr, maghrib, range, h12, tz]);
 
   return (
     <section

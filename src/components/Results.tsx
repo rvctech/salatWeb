@@ -1,5 +1,5 @@
-import { Suspense, lazy, memo, useEffect, useMemo, useRef, useState } from "react";
-import { ensureAudio, playAdhan, playPing, stopAdhan } from "../lib/notify";
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ensureAudio, playAdhan, playPing, stopAdhan, unlockAdhan, vibrateNow, vibratePrayer } from "../lib/notify";
 import type { AlertSound } from "../lib/api";
 
 const MonthPanel = lazy(() => import("./MonthPanel"));
@@ -14,9 +14,12 @@ import {
   parseHM,
   formatHM,
   zonedNowMs,
+  zonedPrayerMs,
   qiblaBearing,
   loadCacheTime,
   formatCacheAge,
+  loadAlertsEnabled,
+  saveAlertsEnabled,
 } from "../lib/api";
 import { useNow } from "../hooks/useNow";
 import LocationBar from "./LocationBar";
@@ -36,6 +39,7 @@ interface Props {
   h12: boolean;
   school: number;
   alertSound: AlertSound;
+  reminderMinutes: number;
   hijriOffset: number;
   offline?: boolean;
   refreshing?: boolean;
@@ -49,6 +53,7 @@ export default function Results({
   h12,
   school,
   alertSound,
+  reminderMinutes,
   hijriOffset,
   offline,
   refreshing,
@@ -58,13 +63,16 @@ export default function Results({
   const [monthOpen, setMonthOpen] = useState(false);
   const nextRef = useRef<HTMLDivElement | null>(null);
   const didAutoScroll = useRef(false);
-  const [alertsOn, setAlertsOn] = useState(
+  // Sound/vibration alerts are independent of OS notification permission —
+  // the old code silently disabled them whenever notifications were denied.
+  const [alertsOn, setAlertsOn] = useState(loadAlertsEnabled);
+  const [notificationsBlocked, setNotificationsBlocked] = useState(
     () =>
       typeof Notification !== "undefined" &&
-      Notification.permission === "granted",
+      Notification.permission === "denied",
   );
-  const canAskAlerts =
-    typeof Notification !== "undefined" && Notification.permission === "default";
+  const firedRef = useRef(new Set<string>());
+  const lastVisibleRef = useRef(0);
 
   const now = useNow(1000);
   const tz = data.timezone;
@@ -98,7 +106,7 @@ export default function Results({
   );
   // Ramadan-only: Suhoor/Iftar card. Cheap date check, runs per render
   // so a midnight rollover into Ramadan shows up without reload.
-  const ramadanRange = getRamadanRange();
+  const ramadanRange = getRamadanRange(tz);
 
   // Live tab title countdown.
   useEffect(() => {
@@ -120,51 +128,167 @@ export default function Results({
     return () => clearTimeout(t);
   }, []);
 
-  // Prayer alert at exact time: OS notification + sound.
-  // Page must stay open (in-tab timer, no push). Re-arms per prayer.
   useEffect(() => {
-    if (!alertsOn || typeof Notification === "undefined") return;
-    const ms = Math.max(0, nextSalah.ms - zonedNowMs(tz, Date.now()));
-    if (!Number.isFinite(ms) || ms > 2147483647) return;
-    const t = setTimeout(() => {
+    saveAlertsEnabled(alertsOn);
+  }, [alertsOn]);
+
+  // Saved alerts survive reload, but iOS still needs one gesture to unlock
+  // audio. Prime the element on the user's first tap/key after page load.
+  useEffect(() => {
+    if (!alertsOn || alertSound !== "adhan") return;
+    const unlock = () => {
+      unlockAdhan();
+      document.removeEventListener("pointerdown", unlock, true);
+      document.removeEventListener("keydown", unlock, true);
+    };
+    document.addEventListener("pointerdown", unlock, true);
+    document.addEventListener("keydown", unlock, true);
+    return () => {
+      document.removeEventListener("pointerdown", unlock, true);
+      document.removeEventListener("keydown", unlock, true);
+    };
+  }, [alertsOn, alertSound]);
+
+  // One alert per prayer, even if the timer and the visibility catch-up
+  // both fire (or a stale effect schedules the same time twice).
+  const fireAlert = useCallback(
+    (
+      salah: { ms: number; key: string; name: string },
+      formatted: string,
+      kind: "alert" | "reminder" = "alert",
+    ) => {
+      const id = `${salah.ms}:${kind}`;
+      if (firedRef.current.has(id)) return;
+      firedRef.current.add(id);
+      const isReminder = kind === "reminder";
       void (async () => {
-        const ok =
-          alertSound === "adhan" ? await playAdhan() : await playPing();
+        // A reminder is always a gentle ping — the full Adhan is reserved for
+        // the actual prayer time.
+        const ok = isReminder
+          ? await playPing(0.12)
+          : alertSound === "adhan"
+            ? await playAdhan()
+            : await playPing();
+        if (isReminder) vibrateNow(80);
+        else vibratePrayer();
         if (!ok) {
           onAlertError?.(
-            `${nextSalah.name} is now — sound couldn't play. Check volume and silent mode.`,
+            isReminder
+              ? `${salah.name} reminder — sound couldn't play. Check volume and silent mode.`
+              : `${salah.name} is now — sound couldn't play. Check volume and silent mode.`,
           );
         }
       })();
-      try {
-        new Notification(`Time for ${nextSalah.name}`, {
-          body: `${nextSalah.name} is now · ${nextFormatted}`,
-          tag: `salat-${nextSalah.key}`,
-        });
-      } catch {
-        /* ignore */
+      if (
+        typeof Notification !== "undefined" &&
+        Notification.permission === "granted"
+      ) {
+        try {
+          new Notification(
+            isReminder
+              ? `${salah.name} in ${reminderMinutes} minutes`
+              : `Time for ${salah.name}`,
+            {
+              body: isReminder
+                ? `${salah.name} at ${formatted} · ${reminderMinutes} min to go`
+                : `${salah.name} is now · ${formatted}`,
+              tag: `salat-${isReminder ? "reminder" : "alert"}-${salah.key}`,
+            },
+          );
+        } catch {
+          /* Safari mobile has no Notification constructor */
+        }
       }
-    }, ms);
+    },
+    [alertSound, onAlertError, reminderMinutes],
+  );
+
+  // Prayer alert at exact time: sound + vibration, OS notification if allowed.
+  // Page must stay open (in-tab timer, no push). Re-arms per prayer.
+  useEffect(() => {
+    if (!alertsOn) return;
+    const ms = Math.max(0, nextSalah.ms - zonedNowMs(tz, Date.now()));
+    if (!Number.isFinite(ms) || ms > 2147483647) return;
+    const t = setTimeout(() => fireAlert(nextSalah, nextFormatted), ms);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [alertsOn, alertSound, nextSalah.ms, nextSalah.key, nextSalah.name, nextFormatted, tz]);
+  }, [alertsOn, fireAlert, nextSalah.ms, nextSalah.key, nextSalah.name, nextFormatted, tz]);
+
+  // Optional pre-prayer reminder (ping only). If the page is opened after the
+  // reminder moment but before the prayer, fire it right away.
+  useEffect(() => {
+    if (!alertsOn || reminderMinutes <= 0) return;
+    const target = nextSalah.ms - reminderMinutes * 60000;
+    const ms = Math.max(0, target - zonedNowMs(tz, Date.now()));
+    if (!Number.isFinite(ms) || ms > 2147483647) return;
+    const t = setTimeout(
+      () => fireAlert(nextSalah, nextFormatted, "reminder"),
+      ms,
+    );
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alertsOn, reminderMinutes, fireAlert, nextSalah.ms, nextSalah.key, nextSalah.name, nextFormatted, tz]);
+
+  // Background tabs throttle timers, so a prayer time can pass unnoticed.
+  // On returning to the page, fire any alert crossed while hidden.
+  useEffect(() => {
+    if (!alertsOn) return;
+    const checkMissed = () => {
+      const epoch = Date.now();
+      const from = lastVisibleRef.current || epoch;
+      lastVisibleRef.current = epoch;
+      if (document.visibilityState !== "visible") return;
+      const fromMs = zonedNowMs(tz, from);
+      const toMs = zonedNowMs(tz, epoch);
+      for (const off of [-1, 0]) {
+        for (const p of SALAH_ORDER) {
+          const { h, m } = parseHM(data.timings[p.key] ?? "00:00");
+          const ms = zonedPrayerMs(tz, h, m, off);
+          const formatted = formatHM(h, m, h12);
+          if (ms > fromMs && ms <= toMs) {
+            fireAlert({ ...p, ms }, formatted);
+          }
+          const remindAt = ms - reminderMinutes * 60000;
+          if (
+            reminderMinutes > 0 &&
+            remindAt > fromMs &&
+            remindAt <= toMs
+          ) {
+            fireAlert({ ...p, ms }, formatted, "reminder");
+          }
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", checkMissed);
+    return () => document.removeEventListener("visibilitychange", checkMissed);
+  }, [alertsOn, reminderMinutes, data.timings, tz, h12, fireAlert]);
 
   async function enableAlerts() {
+    // Keep everything inside the click gesture: iOS Safari only unlocks
+    // audio (and vibration) when first triggered by a real user action.
     ensureAudio();
-    // Soft preview so the user hears what to expect — and immediate
-    // feedback if this device can't produce sound.
+    if (alertSound === "adhan") unlockAdhan();
     const ok =
       alertSound === "adhan" ? await playAdhan() : await playPing(0.12);
+    vibratePrayer();
     if (!ok) {
       onAlertError?.("Couldn't play the preview — check volume and silent mode.");
     }
-    try {
-      const p = await Notification.requestPermission();
-      setAlertsOn(p === "granted");
-    } catch {
-      /* notification blocked — sound alerts still work while open */
-      setAlertsOn(true);
+    // Notification permission is optional; don't let a denial (or an
+    // unsupported browser) block sound + vibration alerts.
+    if (
+      typeof Notification !== "undefined" &&
+      Notification.permission === "default"
+    ) {
+      try {
+        setNotificationsBlocked(
+          (await Notification.requestPermission()) === "denied",
+        );
+      } catch {
+        setNotificationsBlocked(true);
+      }
     }
+    setAlertsOn(true);
   }
 
   function disableAlerts() {
@@ -198,6 +322,8 @@ export default function Results({
           fajr={data.timings.Fajr}
           maghrib={data.timings.Maghrib}
           range={ramadanRange}
+          h12={h12}
+          tz={tz}
         />
       )}
 
@@ -212,22 +338,26 @@ export default function Results({
         style={{ animationDelay: "90ms" }}
       />
 
-      {(canAskAlerts || alertsOn) && (
+      <div className="animate-fadeUp space-y-1.5" style={{ animationDelay: "150ms" }}>
         <button
           onClick={() => (alertsOn ? disableAlerts() : void enableAlerts())}
           aria-pressed={alertsOn}
-          style={{ animationDelay: "150ms" }}
-          className={`animate-fadeUp w-full rounded-2xl border px-4 py-2.5 text-[13px] font-semibold transition active:scale-[0.99] ${
+          className={`w-full rounded-2xl border px-4 py-2.5 text-[13px] font-semibold transition active:scale-[0.99] ${
             alertsOn
               ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/20"
               : "border-gold/30 bg-gold/10 text-gold hover:bg-gold/20"
           }`}
         >
           {alertsOn
-            ? `Prayer alerts on (${alertSound === "adhan" ? "Adhan" : "ping"}) · Turn off`
-            : `Enable prayer alerts — ${alertSound === "adhan" ? "Adhan" : "ping"} + notify at ${nextSalah.name} time`}
+            ? `Prayer alerts on (${alertSound === "adhan" ? "Adhan" : "ping"}${reminderMinutes ? ` + ${reminderMinutes}m reminder` : ""}) · Turn off`
+            : `Enable prayer alerts — ${alertSound === "adhan" ? "Adhan" : "ping"} at ${nextSalah.name} time`}
         </button>
-      )}
+        <p className="px-1 text-center text-[11px] text-cream/50">
+          {notificationsBlocked
+            ? "Notifications are blocked — sound + vibration still fire while this page is open."
+            : "Keep this tab open — alerts play from the page. Vibration needs a supported device."}
+        </p>
+      </div>
 
       <section id="sec-times" aria-label="Prayer timetable" style={{ animationDelay: "210ms" }} className="animate-fadeUp scroll-mt-32">
         <div className="mb-3 flex items-center justify-between gap-2">

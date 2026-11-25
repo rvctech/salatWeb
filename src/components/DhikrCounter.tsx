@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { dayStr } from "../lib/tracker";
-import { playCelebration } from "../lib/notify";
+import { playCelebration, vibrateNow } from "../lib/notify";
 
 interface Dhikr {
   id: string;
@@ -47,14 +47,6 @@ function loadTarget(preset: Dhikr): number {
     /* fall through to default */
   }
   return preset.target;
-}
-
-function buzz(pattern: number | number[]) {
-  try {
-    if ("vibrate" in navigator) navigator.vibrate(pattern);
-  } catch {
-    /* ignore */
-  }
 }
 
 export default function DhikrCounter() {
@@ -119,10 +111,10 @@ export default function DhikrCounter() {
     setTotalDay(day);
     if (!done && next >= target) {
       setDone(true);
-      buzz([60, 40, 60]);
+      vibrateNow([60, 40, 60]);
       void playCelebration();
     } else if (!done) {
-      buzz(10);
+      vibrateNow(10);
     }
   }
 

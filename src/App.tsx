@@ -283,7 +283,7 @@ export default function App() {
   const busy = locating || firstLoad;
   // Ramadan-only fasting tracker. Cheap check per render so a midnight
   // rollover shows/hides it without reload.
-  const ramadanRange = getRamadanRange();
+  const ramadanRange = getRamadanRange(data?.timezone);
 
   return (
     <>
@@ -401,8 +401,10 @@ export default function App() {
             <NamesSection />
           ) : section === "tracker" ? (
             <div className="space-y-5">
-              <PrayerTracker />
-              {ramadanRange && <FastingTracker range={ramadanRange} />}
+              <PrayerTracker tz={data?.timezone} />
+              {ramadanRange && (
+                <FastingTracker range={ramadanRange} tz={data?.timezone} />
+              )}
             </div>
           ) : section === "dhikr" ? (
             <DhikrCounter />
@@ -430,6 +432,7 @@ export default function App() {
               h12={settings.h12}
               school={settings.school}
               alertSound={settings.alertSound}
+              reminderMinutes={settings.reminderMinutes}
               hijriOffset={settings.hijriOffset}
               offline={status === "error"}
               refreshing={status === "loading"}

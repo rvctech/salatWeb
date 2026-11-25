@@ -8,6 +8,10 @@ import {
   saveCachedData,
   loadCacheTime,
   formatCacheAge,
+  loadAlertsEnabled,
+  saveAlertsEnabled,
+  loadMonth,
+  saveMonth,
 } from "../storage";
 
 function makeLocalStorage() {
@@ -43,7 +47,7 @@ describe("settings theme persistence", () => {
   });
 
   it("round-trips theme through save → load", () => {
-    const settings = { method: 2, school: 1, h12: false, hijriOffset: 1, theme: "purple" as const, alertSound: "adhan" as const };
+    const settings = { method: 2, school: 1, h12: false, hijriOffset: 1, theme: "purple" as const, alertSound: "adhan" as const, reminderMinutes: 0 };
     saveSettings(settings);
     expect(ls.setItem).toHaveBeenCalled();
 
@@ -56,7 +60,7 @@ describe("settings theme persistence", () => {
   });
 
   it("preserves other settings when only theme changes", () => {
-    const base = { method: 8, school: 0, h12: true, hijriOffset: -2, theme: "default" as const, alertSound: "ping" as const };
+    const base = { method: 8, school: 0, h12: true, hijriOffset: -2, theme: "default" as const, alertSound: "ping" as const, reminderMinutes: 0 };
     saveSettings(base);
 
     const updated = { ...base, theme: "light" as const };
@@ -68,19 +72,37 @@ describe("settings theme persistence", () => {
   });
 
   it("handles all valid theme ids", () => {
-    const themes = ["default", "light", "midnight", "desert", "purple"] as const;
+    const themes = [
+      "default", "light", "midnight", "desert", "purple",
+      "emerald", "ocean", "rose", "frost",
+    ] as const;
     for (const t of themes) {
-      saveSettings({ method: 3, school: 0, h12: true, hijriOffset: 0, theme: t, alertSound: "ping" as const });
+      saveSettings({ method: 3, school: 0, h12: true, hijriOffset: 0, theme: t, alertSound: "ping" as const, reminderMinutes: 0 });
       expect(loadSettings().theme).toBe(t);
     }
   });
 });
 
   it("defaults alertSound to ping and rejects unknown values", () => {
-    saveSettings({ method: 3, school: 0, h12: true, hijriOffset: 0, theme: "default" as const, alertSound: "ping" as const });
+    saveSettings({ method: 3, school: 0, h12: true, hijriOffset: 0, theme: "default" as const, alertSound: "ping" as const, reminderMinutes: 0 });
     expect(loadSettings().alertSound).toBe("ping");
-    saveSettings({ method: 3, school: 0, h12: true, hijriOffset: 0, theme: "default" as const, alertSound: "adhan" as const });
+    saveSettings({ method: 3, school: 0, h12: true, hijriOffset: 0, theme: "default" as const, alertSound: "adhan" as const, reminderMinutes: 0 });
     expect(loadSettings().alertSound).toBe("adhan");
+  });
+
+  it("defaults reminderMinutes to 0 and rejects unsupported values", () => {
+    const base = {
+      method: 3,
+      school: 0,
+      h12: true,
+      hijriOffset: 0,
+      theme: "default" as const,
+      alertSound: "ping" as const,
+    };
+    saveSettings({ ...base, reminderMinutes: 15 });
+    expect(loadSettings().reminderMinutes).toBe(15);
+    saveSettings({ ...base, reminderMinutes: 7 });
+    expect(loadSettings().reminderMinutes).toBe(0);
   });
 
 describe("recents", () => {
@@ -113,6 +135,52 @@ describe("recents", () => {
     expect(loadRecents()[0].label).toBe("City 7");
     clearRecents();
     expect(loadRecents()).toEqual([]);
+  });
+});
+
+describe("alert preference (independent of notifications)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("localStorage", makeLocalStorage());
+    vi.stubGlobal("Notification", { permission: "default" });
+  });
+
+  it("defaults off without a saved preference or granted permission", () => {
+    expect(loadAlertsEnabled()).toBe(false);
+  });
+
+  it("round-trips on/off through localStorage", () => {
+    saveAlertsEnabled(true);
+    expect(loadAlertsEnabled()).toBe(true);
+    saveAlertsEnabled(false);
+    expect(loadAlertsEnabled()).toBe(false);
+  });
+
+  it("migrates users who had already granted notification permission", () => {
+    vi.stubGlobal("Notification", { permission: "granted" });
+    expect(loadAlertsEnabled()).toBe(true);
+    // An explicit saved off preference still wins.
+    saveAlertsEnabled(false);
+    expect(loadAlertsEnabled()).toBe(false);
+  });
+});
+
+describe("month cache", () => {
+  beforeEach(() => {
+    vi.stubGlobal("localStorage", makeLocalStorage());
+    vi.useRealTimers();
+  });
+
+  const day = { dayNum: 1, weekday: "Mon", gregorian: "1 Jan 2031", hijri: "1 Ramadan 1452", timings: { Fajr: "05:00" } };
+
+  it("round-trips a month and expires it after 24h", () => {
+    expect(loadMonth("k")).toBeNull();
+    saveMonth("k", [day]);
+    expect(loadMonth("k")).toEqual([day]);
+
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000);
+    expect(loadMonth("k")).toBeNull();
+    vi.useRealTimers();
   });
 });
 

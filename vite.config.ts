@@ -10,6 +10,9 @@ const __dirname = path.dirname(__filename);
 
 // https://vite.dev/config/
 export default defineConfig({
+  // All emitted asset URLs are relative to the app root, so the PWA can be
+  // hosted at any subpath without rewriting fonts/icons/chunks.
+  base: "./",
   plugins: [
     react(),
     tailwindcss(),
@@ -25,8 +28,9 @@ export default defineConfig({
         background_color: "#04161c",
         display: "standalone",
         orientation: "portrait",
-        start_url: "/",
-        scope: "/",
+        // Relative to the manifest, so subpath deployments work too.
+        start_url: "./",
+        scope: "./",
         lang: "en",
         dir: "ltr",
         icons: [
@@ -50,7 +54,7 @@ export default defineConfig({
       },
       workbox: {
         // mp3 included so the bundled Adhan alert works fully offline.
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,json,mp3}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,json,mp3,woff2}"],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/api\.aladhan\.com\/.*/i,

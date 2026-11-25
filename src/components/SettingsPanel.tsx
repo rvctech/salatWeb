@@ -2,7 +2,15 @@ import { useEffect, useState } from "react";
 import Modal from "./Modal";
 import { GearIcon } from "./Icons";
 import { PRAYER_METHODS, THEMES } from "../lib/api";
-import { playAdhan, playPing, stopAdhan } from "../lib/notify";
+import {
+  ensureAudio,
+  playAdhan,
+  playPing,
+  stopAdhan,
+  unlockAdhan,
+  vibrateNow,
+  vibrateSupported,
+} from "../lib/notify";
 import type { Settings, ThemeId } from "../lib/api";
 
 interface Props {
@@ -51,20 +59,38 @@ export default function SettingsPanel({
 }: Props) {
   const method = PRAYER_METHODS.find((m) => m.id === settings.method);
   const [previewFailed, setPreviewFailed] = useState(false);
+  const [vibrateResult, setVibrateResult] = useState<string | null>(null);
 
   // Never leave the Adhan playing behind a closed panel.
   useEffect(() => {
     if (!open) stopAdhan();
-  }, [open ]);
+  }, [open]);
 
   async function previewSound() {
     setPreviewFailed(false);
+    // Unlock the selected audio path inside this click before playing.
+    ensureAudio();
+    if (settings.alertSound === "adhan") unlockAdhan();
     stopAdhan();
     const ok =
       settings.alertSound === "adhan"
         ? await playAdhan()
         : await playPing(0.15);
     if (!ok) setPreviewFailed(true);
+  }
+
+  function testVibration() {
+    if (!vibrateSupported()) {
+      setVibrateResult(
+        "Vibration isn't available in this browser — Android Chrome over HTTPS only.",
+      );
+      return;
+    }
+    setVibrateResult(
+      vibrateNow([180, 120, 180])
+        ? "Buzz sent — this is the prayer-alert pattern."
+        : "Vibration was blocked by the browser.",
+    );
   }
 
   return (
@@ -179,6 +205,9 @@ export default function SettingsPanel({
           <Segmented
             value={settings.alertSound}
             onChange={(v) => {
+              // Selecting Adhan is a gesture — unlock the element now so a
+              // later timer-driven alert can play on iOS Safari.
+              if (v === "adhan") unlockAdhan();
               stopAdhan();
               setPreviewFailed(false);
               onChange({ ...settings, alertSound: v });
@@ -188,23 +217,53 @@ export default function SettingsPanel({
               { value: "adhan", label: "Adhan" },
             ]}
           />
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               onClick={() => void previewSound()}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-sm font-semibold text-gold transition hover:bg-gold/20 active:scale-95"
             >
               Test {settings.alertSound === "adhan" ? "Adhan" : "ping"}
             </button>
+            <button
+              onClick={testVibration}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] px-4 py-2 text-sm font-semibold text-cream/75 transition hover:border-gold/40 hover:text-gold active:scale-95"
+            >
+              Test vibration
+            </button>
             {previewFailed && (
               <span className="text-xs text-danger">
                 Couldn't play sound — check volume and silent mode.
               </span>
             )}
+            {vibrateResult && (
+              <span className="text-xs text-cream/60">{vibrateResult}</span>
+            )}
           </div>
           <p className="mt-1.5 text-xs text-cream/60">
             {settings.alertSound === "adhan"
-              ? "Streams the call to prayer when alerts fire; falls back to ping offline."
-              : "Gentle two-tone chime, works fully offline."}
+              ? "Plays the bundled Adhan when alerts fire (works offline); falls back to ping if it can't play."
+              : "Gentle two-tone chime, works fully offline."}{" "}
+            Alerts also buzz on supported devices. Keep the tab open.
+          </p>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-cream/60">
+            Reminder before prayer
+          </label>
+          <Segmented
+            value={settings.reminderMinutes}
+            onChange={(v) => onChange({ ...settings, reminderMinutes: v })}
+            options={[
+              { value: 0, label: "Off" },
+              { value: 10, label: "10 min" },
+              { value: 15, label: "15 min" },
+              { value: 30, label: "30 min" },
+            ]}
+          />
+          <p className="mt-1.5 text-xs text-cream/60">
+            A soft ping and buzz before each prayer. The full alert sound still
+            plays at the prayer time.
           </p>
         </div>
 

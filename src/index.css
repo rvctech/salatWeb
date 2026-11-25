@@ -1,5 +1,41 @@
 @import "tailwindcss";
 
+/* Self-hosted fonts (SIL OFL) — the PWA keeps its typography offline. */
+@font-face {
+  font-family: "Amiri";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/amiri-arabic-400.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1,
+    U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF,
+    U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: "Amiri";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./assets/fonts/amiri-arabic-700.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1,
+    U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF,
+    U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./assets/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("./assets/fonts/space-grotesk-latin.woff2") format("woff2");
+}
+
 /* Smooth theme switching — scoped to themed surfaces only.
  * NOTE: never use a global `html *` transition: it forces style recalc on
  * every DOM mutation (including the 1s countdown tick) and tanks load/scroll. */
@@ -133,6 +169,106 @@ html {
   --color-glass-bg-strong: rgba(45, 27, 78, 0.8);
   --color-select-bg: #2d1b4e;
   --color-scheme: dark;
+}
+
+[data-theme="emerald"] {
+  --color-night: #06261c;
+  --color-night-2: #0a3a2b;
+  --color-deep: #04140f;
+  --color-surface: rgba(255, 255, 255, 0.05);
+  --color-surface-strong: rgba(6, 38, 28, 0.8);
+  --color-tealglow: #34d399;
+  --color-gold: #e9c97f;
+  --color-gold-soft: #f3e2b6;
+  --color-cream: #e8f5ef;
+  --color-accent: #34d399;
+  --color-accent-rgb: 52, 211, 153;
+  --color-gold-rgb: 233, 201, 127;
+  --color-body-bg: #04140f;
+  --color-body-gradient: linear-gradient(180deg, #06261c 0%, #051d16 38%, #04140f 100%);
+  --color-glow-1: rgba(52, 211, 153, 0.28);
+  --color-glow-2: rgba(233, 201, 127, 0.12);
+  --color-vignette: rgba(4, 20, 15, 0.9);
+  --color-glass-border: rgba(255, 255, 255, 0.09);
+  --color-glass-bg: rgba(255, 255, 255, 0.045);
+  --color-glass-bg-strong: rgba(6, 38, 28, 0.8);
+  --color-select-bg: #06261c;
+  --color-scheme: dark;
+}
+
+[data-theme="ocean"] {
+  --color-night: #06243a;
+  --color-night-2: #0a3552;
+  --color-deep: #031321;
+  --color-surface: rgba(255, 255, 255, 0.05);
+  --color-surface-strong: rgba(6, 36, 58, 0.8);
+  --color-tealglow: #38bdf8;
+  --color-gold: #e9c97f;
+  --color-gold-soft: #f3e2b6;
+  --color-cream: #e0f2fe;
+  --color-accent: #38bdf8;
+  --color-accent-rgb: 56, 189, 248;
+  --color-gold-rgb: 233, 201, 127;
+  --color-body-bg: #031321;
+  --color-body-gradient: linear-gradient(180deg, #06243a 0%, #051c2e 38%, #031321 100%);
+  --color-glow-1: rgba(56, 189, 248, 0.3);
+  --color-glow-2: rgba(233, 201, 127, 0.12);
+  --color-vignette: rgba(3, 19, 33, 0.9);
+  --color-glass-border: rgba(255, 255, 255, 0.09);
+  --color-glass-bg: rgba(255, 255, 255, 0.045);
+  --color-glass-bg-strong: rgba(6, 36, 58, 0.8);
+  --color-select-bg: #06243a;
+  --color-scheme: dark;
+}
+
+[data-theme="rose"] {
+  --color-night: #2a101c;
+  --color-night-2: #3d1828;
+  --color-deep: #170912;
+  --color-surface: rgba(255, 255, 255, 0.05);
+  --color-surface-strong: rgba(42, 16, 28, 0.8);
+  --color-tealglow: #fb7185;
+  --color-gold: #f2c49b;
+  --color-gold-soft: #f8d9bd;
+  --color-cream: #fde8ee;
+  --color-accent: #fb7185;
+  --color-accent-rgb: 251, 113, 133;
+  --color-gold-rgb: 242, 196, 155;
+  --color-body-bg: #170912;
+  --color-body-gradient: linear-gradient(180deg, #2a101c 0%, #1f0c16 38%, #170912 100%);
+  --color-glow-1: rgba(251, 113, 133, 0.26);
+  --color-glow-2: rgba(242, 196, 155, 0.12);
+  --color-vignette: rgba(23, 9, 18, 0.9);
+  --color-glass-border: rgba(255, 255, 255, 0.09);
+  --color-glass-bg: rgba(255, 255, 255, 0.045);
+  --color-glass-bg-strong: rgba(42, 16, 28, 0.8);
+  --color-select-bg: #2a101c;
+  --color-scheme: dark;
+}
+
+[data-theme="frost"] {
+  --color-night: #1e293b;
+  --color-night-2: #334155;
+  --color-deep: #f3f7fb;
+  --color-surface: rgba(0, 0, 0, 0.04);
+  --color-surface-strong: rgba(255, 255, 255, 0.85);
+  --color-tealglow: #0284c7;
+  --color-gold: #a16207;
+  --color-gold-soft: #ca8a04;
+  --color-cream: #0f172a;
+  --color-accent: #0284c7;
+  --color-accent-rgb: 2, 132, 199;
+  --color-gold-rgb: 161, 98, 7;
+  --color-body-bg: #f3f7fb;
+  --color-body-gradient: linear-gradient(180deg, #f3f7fb 0%, #e8eef6 38%, #dce6f2 100%);
+  --color-glow-1: rgba(2, 132, 199, 0.12);
+  --color-glow-2: rgba(161, 98, 7, 0.08);
+  --color-vignette: rgba(243, 247, 251, 0.9);
+  --color-glass-border: rgba(15, 23, 42, 0.08);
+  --color-glass-bg: rgba(255, 255, 255, 0.6);
+  --color-glass-bg-strong: rgba(255, 255, 255, 0.85);
+  --color-select-bg: #ffffff;
+  --color-scheme: light;
 }
 
 @theme {

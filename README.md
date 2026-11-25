@@ -15,17 +15,15 @@ Built with React + Vite + Tailwind.
 - **🗓️ Timetable** — Today/Tomorrow tabs plus a full **month view** (per-day times, Hijri range, today highlighted). List rows with English + Arabic names and `NEXT` / `NOW` / `SOON` status.
 - **🌙 Hijri & Gregorian dates**, live local clock, adjustable Hijri offset (±5 days).
 - **🧭 Qibla compass** — gold-arc dial, ornate needle, bearing in degrees + cardinal, distance to Makkah, live device-orientation mode with green success ring, haptic buzz-on-align toggle, and `Qibla ° / You °` readout.
-- **🔔 Prayer alerts** — fires at prayer time with a soft synth **ping** (offline-safe) or streamed **Adhan** with ping fallback; on/off toggle.
-- **🌙 Islamic occasions** — offline countdown card to the next Ramadan, Eid al-Fitr, Day of Arafah, or Eid al-Adha (bundled Umm al-Qura dates 2026–2030; moon sighting may shift ±1 day). In Ramadan, a fasting card shows Suhoor-end/Iftar times and fast length.
-- **✅ Prayer tracker** — check off the 5 daily prayers on-device, with a streak counter and last-7-days strip. No account, works without location. In Ramadan, a fasting tracker logs kept/missed fasts for the month.
+- **🔔 Prayer alerts** — fires at prayer time with a soft synth **ping** (offline-safe) or the bundled **Adhan** (ping fallback), plus a vibration buzz on supported devices. Optional 10/15/30-minute pre-prayer ping. Sound/vibration work even if OS notifications are denied; keep the tab open (missed alerts fire on return from a hidden tab). Test buttons in Settings.
+- **🌙 Islamic occasions** — offline countdown card to the next Ramadan, Eid al-Fitr, Day of Arafah, or Eid al-Adha (bundled Umm al-Qura dates 2026–2032; moon sighting may shift ±1 day). In Ramadan, a fasting card shows Suhoor-end/Iftar times and fast length.
+- **✅ Prayer tracker** — check off the 5 daily prayers on-device, with a streak counter and last-7-days strip. Rolls over correctly at midnight using the prayer location's timezone. No account, works without location. In Ramadan, a fasting tracker logs kept/missed fasts for the month.
 - **📿 Dhikr counter** — 6 adhkar presets with adjustable targets (33 up to 10,000+ custom), per-dhikr saved counts, daily total, over-target counting, completion chime + haptic buzz.
 - **🤲 Dua library** — 15 authentic daily duas (morning, evening, after prayer, daily life) with Arabic, transliteration, translation, and source; offline search + occasion filters.
-- **✅ Prayer tracker** — check off the 5 daily prayers on-device, with a streak counter and last-7-days strip. No account, works without location.
-- **📿 Dhikr counter** — 6 adhkar presets with adjustable targets (33 up to 10,000+ custom), per-dhikr saved counts, daily total, over-target counting, completion chime + haptic buzz.
 - **✨ 99 Names of Allah** — Asma ul Husna with Arabic, transliteration, and meaning; name-of-the-day, offline search, collapsible grid.
-- **🎨 5 themes** — Teal Night, Light, Midnight Blue, Desert Sand, Royal Purple. All gold-accented, persisted with all settings to `localStorage`.
-- **⚙️ Settings** — 11 calculation methods, Asr school (Shafi/Hanafi), 12/24-hour format, alert sound, Hijri adjustment.
-- **📴 Offline-first** — service-worker precache + 24h Aladhan API cache, stale-cache banner with age, installable PWA with generated icons.
+- **🎨 9 themes** — Teal Night, Light, Midnight Blue, Desert Sand, Royal Purple, Emerald Dawn, Ocean Blue, Rose Gold, Frost. Each is gold-accented and persisted with the rest of your settings in `localStorage`.
+- **⚙️ Settings** — 11 calculation methods, Asr school (Shafi/Hanafi), 12/24-hour format, alert sound + reminder, Hijri adjustment.
+- **📴 Offline-first** — service-worker precache (including self-hosted fonts), 24h Aladhan API + month cache, stale-cache banner with age, installable PWA with generated icons.
 
 ## 🛠️ Tech
 
@@ -35,6 +33,7 @@ Built with React + Vite + Tailwind.
 - Zero-dependency inline SVG icons (Material glyph paths, inlined) + two custom glyphs (Kaaba, Qibla)
 - [Aladhan API](https://aladhan.com) for prayer times & Hijri dates
 - [OpenStreetMap Nominatim](https://nominatim.org) for geocoding
+- Self-hosted fonts: Amiri, Plus Jakarta Sans, Space Grotesk (SIL Open Font License), bundled in `src/assets/fonts`
 - Adhan alert recording: "The Adhan - Muslim Call to Prayer" by Atcovi (Aaqib Azeez), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), via Wikimedia Commons — self-hosted in `public/adhan.mp3`
 
 ## 🚀 Getting started
@@ -71,9 +70,10 @@ src/
 │   ├── duas.ts              # dua library content (offline)
 │   ├── fasting.ts           # Ramadan fasting-log storage
 │   ├── names.ts             # 99 Names data (offline)
-│   ├── tracker.ts           # prayer-tracker storage (localStorage)
+│   ├── tracker.ts           # prayer-tracker storage + timezone-safe day keys
 │   ├── storage.ts           # localStorage (location, settings, cache, recents)
 │   └── types.ts
+├── assets/fonts/            # self-hosted woff2 fonts (offline PWA)
 ├── hooks/useNow.ts          # ticking clock
 └── components/
     ├── Background.tsx       # animated islamic-pattern backdrop

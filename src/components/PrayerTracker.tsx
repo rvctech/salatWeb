@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckIcon } from "./Icons";
+import { useNow } from "../hooks/useNow";
 import {
   TRACKED_PRAYERS,
   currentStreak,
-  dayStr,
+  dayStrInZone,
   isComplete,
   loadDay,
   loadWeek,
@@ -11,22 +12,32 @@ import {
   type TrackedPrayer,
 } from "../lib/tracker";
 
-export default function PrayerTracker() {
-  const today = useMemo(() => dayStr(), []);
+/** tz: prayer-location timezone (falls back to device-local when absent). */
+export default function PrayerTracker({ tz }: { tz?: string }) {
+  // Re-evaluate the day every minute so a tab left open past midnight (or a
+  // location change) switches to the new day without a reload.
+  const now = useNow(60000);
+  const today = dayStrInZone(tz, new Date(now));
   const [record, setRecord] = useState(() => loadDay(today));
-  const week = useMemo(() => loadWeek(), []);
-  const [streak, setStreak] = useState(() => currentStreak());
+  const [week, setWeek] = useState(() => loadWeek(today));
+  const [streak, setStreak] = useState(() => currentStreak(today));
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRecord(loadDay(today));
+    setWeek(loadWeek(today));
+    setStreak(currentStreak(today));
+  }, [today]);
 
   const done = TRACKED_PRAYERS.filter((p) => record[p]).length;
   const complete = isComplete(record);
 
   function toggle(prayer: TrackedPrayer) {
-    setRecord((prev) => {
-      const next = { ...prev, [prayer]: !prev[prayer] };
-      saveDay(today, next);
-      setStreak(currentStreak());
-      return next;
-    });
+    const next = { ...record, [prayer]: !record[prayer] };
+    saveDay(today, next);
+    setRecord(next);
+    setWeek(loadWeek(today));
+    setStreak(currentStreak(today));
   }
 
   return (
@@ -148,7 +159,7 @@ export default function PrayerTracker() {
           ))}
         </div>
         <p className="mt-2 text-[11px] text-cream/45">
-          Saved on this device only — streak counts days with all 5 done.
+          Saved on this device only · streak counts days with all 5 done.
         </p>
       </div>
     </section>

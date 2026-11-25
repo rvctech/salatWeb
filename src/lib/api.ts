@@ -1,4 +1,5 @@
 import type { CalcMethod, PlaceSuggestion, PrayerData } from "./types";
+import { loadMonth, saveMonth } from "./storage";
 
 const ALADHAN = "https://api.aladhan.com/v1";
 const NOMINATIM = "https://nominatim.openstreetmap.org";
@@ -29,6 +30,10 @@ export const THEMES = [
   { id: "midnight", name: "Midnight Blue", bg: "#0a0e27", accent: "#60a5fa", gold: "#e9c97f" },
   { id: "desert", name: "Desert Sand", bg: "#f5e6c8", accent: "#c2790a", gold: "#8b6914" },
   { id: "purple", name: "Royal Purple", bg: "#1a0a2e", accent: "#a855f7", gold: "#e9c97f" },
+  { id: "emerald", name: "Emerald Dawn", bg: "#04140f", accent: "#34d399", gold: "#e9c97f" },
+  { id: "ocean", name: "Ocean Blue", bg: "#031321", accent: "#38bdf8", gold: "#e9c97f" },
+  { id: "rose", name: "Rose Gold", bg: "#170912", accent: "#fb7185", gold: "#f2c49b" },
+  { id: "frost", name: "Frost", bg: "#f3f7fb", accent: "#0284c7", gold: "#a16207" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
@@ -42,6 +47,8 @@ export interface Settings {
   hijriOffset: number;
   theme: ThemeId;
   alertSound: AlertSound;
+  /** Minutes before each prayer for a gentle reminder; 0 = off. */
+  reminderMinutes: number;
 }
 
 /* ------------------------------------------------------------------ *
@@ -79,6 +86,10 @@ export {
   loadRecents,
   saveRecent,
   clearRecents,
+  loadAlertsEnabled,
+  saveAlertsEnabled,
+  loadMonth,
+  saveMonth,
 } from "./storage";
 
 /* ------------------------------------------------------------------ *
@@ -216,6 +227,11 @@ export async function fetchMonthTimings(
   const key = monthKey(lat, lon, method, school, month, year);
   const cached = monthCache.get(key);
   if (cached) return cached;
+  const stored = loadMonth(key);
+  if (stored) {
+    monthCache.set(key, stored);
+    return stored;
+  }
   const daysInMonth = new Date(year, month, 0).getDate();
   const results: MonthDay[] = new Array(daysInMonth);
   let next = 0;
@@ -256,6 +272,7 @@ export async function fetchMonthTimings(
     Array.from({ length: Math.min(CONCURRENCY, daysInMonth) }, () => worker()),
   );
   monthCache.set(key, results);
+  saveMonth(key, results);
   return results;
 }
 

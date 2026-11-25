@@ -36,10 +36,44 @@ async function getContext(): Promise<AudioContext | null> {
   }
 }
 
+let adhanAudio: HTMLAudioElement | null = null;
+// Invalidates a pending silent unlock when a real playback takes over,
+// so the unlock's `then` can't pause the Adhan right after it starts.
+let adhanPlayToken = 0;
+
 /**
- * Synchronous unlock for user gestures: create/resume so the browser
- * counts the page as interacted. Playback itself goes through getContext().
+ * Unlock the Adhan element inside a real user gesture. iOS Safari only allows
+ * a later, timer-driven play() on an element whose *first* play happened in a
+ * gesture — a fresh `new Audio()` created when the alert fires is blocked.
+ * Play a silent blip here and reuse this same element at prayer time.
  */
+function primeAdhan(): boolean {
+  try {
+    if (!adhanAudio) {
+      adhanAudio = new Audio(ADHAN_URL);
+      adhanAudio.preload = "auto";
+    }
+    const audio = adhanAudio;
+    const token = ++adhanPlayToken;
+    audio.muted = true;
+    audio.volume = 0;
+    void audio
+      .play()
+      .then(() => {
+        if (token !== adhanPlayToken) return;
+        audio.pause();
+        audio.currentTime = 0;
+      })
+      .catch(() => {
+        /* no gesture yet — retry on the next explicit action */
+      });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Synchronous unlock for the synth ping's AudioContext in a user gesture. */
 export function ensureAudio(): boolean {
   try {
     const AC =
@@ -55,14 +89,26 @@ export function ensureAudio(): boolean {
   }
 }
 
-let adhanAudio: HTMLAudioElement | null = null;
+/** Call inside a user gesture when Adhan is the selected alert sound. */
+export function unlockAdhan(): boolean {
+  return primeAdhan();
+}
 
 export async function playAdhan(): Promise<boolean> {
   try {
-    stopAdhan();
-    const audio = new Audio(ADHAN_URL);
-    audio.preload = "auto";
-    adhanAudio = audio;
+    // If alerts were enabled via a saved preference (no fresh gesture), the
+    // element may not exist yet — create it here and try anyway.
+    if (!adhanAudio && !primeAdhan()) return playPing();
+    const audio = adhanAudio!;
+    ++adhanPlayToken;
+    try {
+      audio.pause();
+      audio.currentTime = 0;
+    } catch {
+      /* ignore */
+    }
+    audio.muted = false;
+    audio.volume = 1;
     let settled = false;
     const fallback = () => {
       if (settled) return;
@@ -83,13 +129,13 @@ export async function playAdhan(): Promise<boolean> {
   }
 }
 
+/** Pause the Adhan but keep the gesture-unlocked element for reuse. */
 export function stopAdhan() {
   try {
     adhanAudio?.pause();
   } catch {
     /* ignore */
   }
-  adhanAudio = null;
 }
 
 export async function playPing(volume = 0.18): Promise<boolean> {
@@ -145,7 +191,8 @@ export async function playCelebration(volume = 0.18): Promise<boolean> {
 
 /* Vibration — only exists on Android Chrome over HTTPS (secure context).
  * iPhones and desktops expose no vibration hardware to the web. */
-export function vibrateSupported(): boolean {  try {
+export function vibrateSupported(): boolean {
+  try {
     return "vibrate" in navigator;
   } catch {
     return false;
@@ -159,4 +206,9 @@ export function vibrateNow(pattern: number | number[] = 60): boolean {
   } catch {
     return false;
   }
+}
+
+/** Distinct triple buzz for prayer alerts (vs. the single Qibla tap). */
+export function vibratePrayer(): boolean {
+  return vibrateNow([180, 120, 180]);
 }

@@ -1,11 +1,14 @@
 import type { LocationInfo, PrayerData } from "./types";
-import type { Settings } from "./api";
+import type { MonthDay, Settings } from "./api";
 
 const LOC_KEY = "salat.location";
 const SET_KEY = "salat.settings";
 const CACHE_KEY = "salat.cache";
 const CACHE_TIME_KEY = "salat.cache.time";
 const RECENT_KEY = "salat.recents";
+const ALERTS_KEY = "salat.alerts";
+const MONTH_PREFIX = "salat.month.";
+const MONTH_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_RECENTS = 6;
 
 export function loadLocation(): LocationInfo | null {
@@ -25,7 +28,17 @@ export function saveLocation(loc: LocationInfo) {
   }
 }
 
-const VALID_THEMES = ["default", "light", "midnight", "desert", "purple"] as const;
+const VALID_THEMES = [
+  "default",
+  "light",
+  "midnight",
+  "desert",
+  "purple",
+  "emerald",
+  "ocean",
+  "rose",
+  "frost",
+] as const;
 
 export function loadSettings(): Settings {
   const fallback: Settings = {
@@ -35,6 +48,7 @@ export function loadSettings(): Settings {
     hijriOffset: 0,
     theme: "default",
     alertSound: "ping",
+    reminderMinutes: 0,
   };
   try {
     const raw = localStorage.getItem(SET_KEY);
@@ -46,6 +60,9 @@ export function loadSettings(): Settings {
     }
     if (merged.alertSound !== "ping" && merged.alertSound !== "adhan") {
       merged.alertSound = fallback.alertSound;
+    }
+    if (![0, 10, 15, 30].includes(Number(merged.reminderMinutes))) {
+      merged.reminderMinutes = fallback.reminderMinutes;
     }
     return merged;
   } catch {
@@ -131,5 +148,57 @@ export function clearRecents() {
     localStorage.removeItem(RECENT_KEY);
   } catch {
     /* ignore */
+  }
+}
+
+/**
+ * Sound/vibration alerts are independent of OS notification permission.
+ * Older builds had no saved preference: migrate them from the permission
+ * state so previously-granted users keep their alerts.
+ */
+export function loadAlertsEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(ALERTS_KEY);
+    if (raw !== null) return raw === "1";
+    return (
+      typeof Notification !== "undefined" &&
+      Notification.permission === "granted"
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function saveAlertsEnabled(on: boolean) {
+  try {
+    localStorage.setItem(ALERTS_KEY, on ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Monthly timetable cached on-device for 24h (avoids 30 requests on reload). */
+export function loadMonth(key: string): MonthDay[] | null {
+  try {
+    const raw = localStorage.getItem(MONTH_PREFIX + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { at: number; days: MonthDay[] };
+    if (!Array.isArray(parsed.days) || Date.now() - parsed.at > MONTH_TTL_MS) {
+      return null;
+    }
+    return parsed.days;
+  } catch {
+    return null;
+  }
+}
+
+export function saveMonth(key: string, days: MonthDay[]) {
+  try {
+    localStorage.setItem(
+      MONTH_PREFIX + key,
+      JSON.stringify({ at: Date.now(), days }),
+    );
+  } catch {
+    /* ignore — in-memory cache still works */
   }
 }
