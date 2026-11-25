@@ -74,13 +74,16 @@ export default function Modal({ open, onClose, title, icon, children }: Props) {
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto sm:items-start sm:p-4"
     >
       <div
         className="animate-fadeIn fixed inset-0 bg-black/55 backdrop-blur-sm"
         onClick={onClose}
       />
-      <div className="modal-panel relative z-10 max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--color-glass-border)] glass-strong p-5 pt-3 shadow-2xl sm:max-h-none sm:rounded-3xl sm:pt-5">
+      {/* `my-auto` centers on desktop when it fits; when the panel is taller
+          than the viewport, auto margins collapse to 0 so the top stays
+          reachable instead of being clipped by flex centering. */}
+      <div className="modal-panel relative z-10 max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--color-glass-border)] glass-strong p-5 pt-3 shadow-2xl sm:my-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl sm:pt-5">
         {/* Sheet grabber — phones only */}
         <div aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-cream/25 sm:hidden" />
         <div className="mb-4 flex items-center justify-between">
