@@ -32,6 +32,7 @@ export default function ErrorView({
         Couldn't load times
       </h2>
       <p className="mt-2 max-w-sm text-cream/70">{message}</p>
+      <p className="mt-1.5 text-xs text-cream/50">Retrying automatically every 15 seconds…</p>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <button
           onClick={onRetry}

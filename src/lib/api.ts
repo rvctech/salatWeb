@@ -132,6 +132,14 @@ async function fetchWithRetry(
       // Don't retry client errors (4xx)
       if (res.status >= 400 && res.status < 500) return res;
       lastError = new Error(`HTTP ${res.status}`);
+      // 5xx (e.g. Aladhan gateway 503 during an outage): back off, don't hammer.
+      if (attempt < retries) {
+        const retryAfter = Number(res.headers.get("Retry-After"));
+        const wait = Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter * 1000, 5000)
+          : 800 * 2 ** attempt;
+        await new Promise((r) => setTimeout(r, wait));
+      }
     } catch (e) {
       lastError = e;
       if (attempt < retries) {
@@ -164,7 +172,13 @@ export async function fetchTimings(
     `${ALADHAN}/${path}?latitude=${lat}&longitude=${lon}` +
     `&method=${method}&school=${school}`;
   const res = await fetchWithRetry(url);
-  if (!res.ok) throw new Error(`Prayer service error (${res.status})`);
+  if (!res.ok) {
+    throw new Error(
+      res.status === 503
+        ? "The prayer-times service is temporarily unavailable. We'll keep retrying automatically — or try Search a city."
+        : `Prayer service error (${res.status})`,
+    );
+  }
   const json = await res.json();
   const d = json?.data;
   if (!d?.timings) throw new Error("Unexpected response from prayer service");

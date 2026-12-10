@@ -146,6 +146,22 @@ export default function App() {
     saveSettings(settings);
   }, [settings]);
 
+  // If the prayer service is down (e.g. Aladhan 503) and we have a known
+  // location but no data, keep retrying quietly instead of dead-ending on
+  // the error screen — and retry immediately when connectivity returns.
+  useEffect(() => {
+    if (status !== "error" || data || !location) return;
+    const retry = () => {
+      if (!document.hidden) void loadFor(location, settingsRef.current);
+    };
+    const id = window.setInterval(retry, 15000);
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("online", retry);
+    };
+  }, [status, data, location, loadFor]);
+
   // Deep-linkable sections: #names / #tracker / #dhikr, back button works.
   useEffect(() => {
     const sync = () => setSection(sectionFromHash());
