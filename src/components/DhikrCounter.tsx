@@ -164,7 +164,7 @@ export default function DhikrCounter() {
             role="tab"
             aria-selected={preset.id === d.id}
             onClick={() => setPreset(d)}
-            className={`min-h-[40px] rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+            className={`min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
               preset.id === d.id
                 ? "border-gold/60 bg-gold/15 text-gold"
                 : "border-[var(--color-glass-border)] text-cream/65 hover:text-cream"
@@ -194,7 +194,7 @@ export default function DhikrCounter() {
               key={t}
               onClick={() => applyTarget(t)}
               aria-pressed={target === t}
-              className={`tnum min-h-[40px] rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`tnum min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                 target === t
                   ? "border-gold/60 bg-gold/15 text-gold"
                   : "border-[var(--color-glass-border)] text-cream/65 hover:text-cream"
@@ -211,6 +211,7 @@ export default function DhikrCounter() {
           <input
             id="dhikr-custom-target"
             type="number"
+            inputMode="numeric"
             min={1}
             max={MAX_TARGET}
             value={customInput}
@@ -235,7 +236,10 @@ export default function DhikrCounter() {
 
       <div className="mt-4 flex flex-col items-center">
         <button
-          onClick={tap}
+          onPointerDown={() => tap()}
+          onClick={(e) => {
+            if (e.detail === 0) tap();
+          }}
           aria-label={done ? `Count, currently ${count}, target reached` : `Count, currently ${count}`}
           className={`tnum flex h-48 w-48 flex-col items-center justify-center rounded-full border-2 font-display transition active:scale-95 ${
             done

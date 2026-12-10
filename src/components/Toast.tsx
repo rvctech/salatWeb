@@ -34,7 +34,7 @@ export default function Toast({ message, onDismiss, durationMs = 6000 }: Props) 
 
   return (
     <div
-      className={`fixed bottom-6 left-1/2 z-50 -translate-x-1/2 transition-all duration-300 ${
+      className={`fixed bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 transition-all duration-300 sm:bottom-6 ${
         visible
           ? "translate-y-0 opacity-100"
           : "translate-y-4 opacity-0 pointer-events-none"

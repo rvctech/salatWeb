@@ -42,7 +42,7 @@ export default function DuaLibrary() {
             role="tab"
             aria-selected={category === c}
             onClick={() => setCategory(c)}
-            className={`min-h-[40px] rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+            className={`min-h-[44px] rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
               category === c
                 ? "border-gold/60 bg-gold/15 text-gold"
                 : "border-[var(--color-glass-border)] text-cream/65 hover:text-cream"
@@ -61,6 +61,8 @@ export default function DuaLibrary() {
         <input
           id="dua-search"
           type="search"
+          inputMode="search"
+          enterKeyHint="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search duas…"

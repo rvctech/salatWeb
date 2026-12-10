@@ -82,6 +82,8 @@ export default function NamesSection({ style }: { style?: CSSProperties }) {
         <input
           id="names-search"
           type="search"
+          inputMode="search"
+          enterKeyHint="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by name, meaning, or number…"

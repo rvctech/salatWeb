@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import Background from "./components/Background";
-import { LogoIcon, GearIcon, SearchIcon, LocateIcon } from "./components/Icons";
+import { LogoIcon, GearIcon, SearchIcon, LocateIcon, ClockIcon, CheckIcon, DhikrIcon, HeartIcon, SparkleIcon } from "./components/Icons";
 import {
   fetchTimings,
   fetchMonthTimings,
@@ -155,6 +155,7 @@ export default function App() {
 
   function goSection(s: Section) {
     setSection(s);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
     try {
       window.history.replaceState(null, "", SECTION_HASH[s]);
     } catch {
@@ -295,9 +296,9 @@ export default function App() {
         </div>
       )}
 
-      <div className="relative mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 py-4 sm:px-6 sm:py-10">
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-4 py-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] sm:px-6 sm:py-10 sm:pb-10">
         {/* Bismillah banner — compact on phones so the timetable sits higher */}
-        <div className="animate-fadeIn mb-3 flex items-center justify-center gap-4 text-center sm:mb-8">
+        <div className="animate-fadeIn mb-2 flex items-center justify-center gap-4 text-center sm:mb-8">
           <span className="hidden h-px w-12 bg-linear-to-r from-transparent to-gold/50 sm:block sm:w-20" />
           <span className="h-px w-10 bg-linear-to-r from-transparent to-gold/50 sm:hidden" />
           <p
@@ -311,7 +312,7 @@ export default function App() {
         </div>
 
         {/* Header — sticky for quick access while scrolling */}
-        <header className="sticky top-0 z-30 -mx-4 border-b border-[var(--color-glass-border)] px-4 py-3 backdrop-blur-xl sm:-mx-6 sm:px-6"
+        <header className="sticky top-0 z-30 -mx-4 border-b border-[var(--color-glass-border)] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl sm:-mx-6 sm:px-6"
           style={{ background: "color-mix(in srgb, var(--color-body-bg) 82%, transparent)" }}
         >
           <div className="flex items-center justify-between gap-3">
@@ -369,7 +370,7 @@ export default function App() {
         <nav
           aria-label="Sections"
           role="tablist"
-          className="mx-auto mt-4 grid w-full max-w-xl grid-cols-5 gap-1 rounded-2xl border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] p-1 sm:mt-6"
+          className="mx-auto mt-4 hidden w-full max-w-xl grid-cols-5 gap-1 rounded-2xl border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] p-1 sm:mt-6 sm:grid"
         >
           {(
             [
@@ -455,6 +456,37 @@ export default function App() {
             </p>
           )}
         </footer>
+
+        {/* Mobile bottom navigation — thumb zone, safe-area aware */}
+        <nav
+          aria-label="Sections"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-glass-border)] backdrop-blur-xl sm:hidden"
+          style={{
+            background: "color-mix(in srgb, var(--color-body-bg) 88%, transparent)",
+            paddingBottom: "env(safe-area-inset-bottom)",
+          }}
+        >
+          <div className="mx-auto grid max-w-xl grid-cols-5 px-2">
+            {([
+              { v: "times", label: "Times", Icon: ClockIcon },
+              { v: "tracker", label: "Tracker", Icon: CheckIcon },
+              { v: "dhikr", label: "Dhikr", Icon: DhikrIcon },
+              { v: "duas", label: "Duas", Icon: HeartIcon },
+              { v: "names", label: "Names", Icon: SparkleIcon },
+            ] as const).map(({ v, label, Icon }) => (
+              <button
+                key={v}
+                onClick={() => goSection(v)}
+                aria-current={section === v ? "page" : undefined}
+                className={`flex min-h-[58px] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition active:scale-95 ${section === v ? "text-gold" : "text-cream/60"}`}
+              >
+                <Icon className="h-5 w-5" />
+                {label}
+                {section === v && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-gold" />}
+              </button>
+            ))}
+          </div>
+        </nav>
       </div>
 
       <Suspense>

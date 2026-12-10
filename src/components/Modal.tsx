@@ -83,7 +83,10 @@ export default function Modal({ open, onClose, title, icon, children }: Props) {
       {/* `my-auto` centers on desktop when it fits; when the panel is taller
           than the viewport, auto margins collapse to 0 so the top stays
           reachable instead of being clipped by flex centering. */}
-      <div className="modal-panel relative z-10 max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--color-glass-border)] glass-strong p-5 pt-3 shadow-2xl sm:my-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl sm:pt-5">
+      <div
+        className="modal-panel relative z-10 max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--color-glass-border)] glass-strong p-5 pt-3 shadow-2xl sm:my-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl sm:pt-5"
+        style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
+      >
         {/* Sheet grabber — phones only */}
         <div aria-hidden="true" className="mx-auto mb-3 h-1 w-9 rounded-full bg-cream/25 sm:hidden" />
         <div className="mb-4 flex items-center justify-between">
@@ -94,7 +97,7 @@ export default function Modal({ open, onClose, title, icon, children }: Props) {
           <button
             onClick={onClose}
             aria-label="Close"
-            className="rounded-full p-1.5 text-cream/60 transition hover:bg-cream/10 hover:text-cream"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-cream/60 transition hover:bg-cream/10 hover:text-cream"
           >
             <CloseIcon className="h-5 w-5" />
           </button>

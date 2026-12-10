@@ -491,6 +491,34 @@ export default function Qibla({ bearing, lat, lon, style }: Props) {
       ? ((bearing - adjHeading) % 360 + 360) % 360
       : bearing;
 
+  // Keep the screen awake while aligning to Qibla / in fullscreen — the
+  // display dimming mid-calibration is the top mobile annoyance here.
+  useEffect(() => {
+    if (!active && !expanded) return;
+    let lock: WakeLockSentinel | null = null;
+    let cancelled = false;
+    const request = async () => {
+      try {
+        if ("wakeLock" in navigator) {
+          lock = await navigator.wakeLock.request("screen");
+          if (cancelled) await lock.release().catch(() => {});
+        }
+      } catch {
+        /* unsupported or denied — compass still works */
+      }
+    };
+    void request();
+    const onVis = () => {
+      if (document.visibilityState === "visible") void request();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVis);
+      lock?.release().catch(() => {});
+    };
+  }, [active, expanded]);
+
   // Overlays (fullscreen + calibration): lock body scroll + close on Escape.
   useEffect(() => {
     if (!expanded && !calibrating) return;
@@ -533,7 +561,7 @@ export default function Qibla({ bearing, lat, lon, style }: Props) {
             onClick={() => setExpanded(true)}
             aria-label="Open fullscreen compass"
             title="Fullscreen compass"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] text-cream/70 transition hover:border-gold/40 hover:text-gold"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] text-cream/70 transition hover:border-gold/40 hover:text-gold"
           >
             <ExpandIcon className="h-5 w-5" />
           </button>
@@ -581,7 +609,7 @@ export default function Qibla({ bearing, lat, lon, style }: Props) {
           <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-end">
             <button
               onClick={enableCompass}
-              className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-sm font-semibold text-gold transition hover:bg-gold/20 active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-sm font-semibold text-gold transition hover:bg-gold/20 active:scale-95"
             >
               <LocateIcon className="h-4 w-4" />
               {active ? "Compass on" : "Use live compass"}
@@ -590,7 +618,7 @@ export default function Qibla({ bearing, lat, lon, style }: Props) {
               onClick={toggleVibrate}
               aria-pressed={vibrateOn}
               title="Vibrate when facing Qibla"
-              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition active:scale-95 ${
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition active:scale-95 ${
                 vibrateOn
                   ? "border-gold/40 bg-gold/10 text-gold hover:bg-gold/20"
                   : "border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] text-cream/60 hover:text-cream"
@@ -609,7 +637,7 @@ export default function Qibla({ bearing, lat, lon, style }: Props) {
             <button
               onClick={() => setCalibrating(true)}
               title="Calibrate the compass"
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-full border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] px-4 py-2 text-sm font-semibold text-cream/60 transition hover:text-cream active:scale-95"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] px-4 py-2 text-sm font-semibold text-cream/60 transition hover:text-cream active:scale-95"
             >
               Calibrate
               {offset !== 0 && (

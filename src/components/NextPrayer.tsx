@@ -107,8 +107,8 @@ export default function NextPrayer({
           aria-label={`Time elapsed since ${prevName ?? "last prayer"}`}
         >
           <div
-            className="h-full rounded-full bg-linear-to-r from-gold/70 to-gold transition-[width] duration-1000 ease-linear"
-            style={{ width: `${Math.max(2, Math.min(100, progress * 100))}%` }}
+            className="h-full w-full origin-left rounded-full bg-linear-to-r from-gold/70 to-gold will-change-transform"
+            style={{ transform: `scaleX(${Math.max(0.02, Math.min(1, progress))})` }}
           />
         </div>
       </div>

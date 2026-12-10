@@ -93,7 +93,7 @@ export default function MonthPanel({
         <button
           onClick={() => shift(-1)}
           aria-label="Previous month"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] text-cream/70 transition hover:border-gold/40 hover:text-gold"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] text-cream/70 transition hover:border-gold/40 hover:text-gold"
         >
           ‹
         </button>
@@ -116,7 +116,7 @@ export default function MonthPanel({
         <button
           onClick={() => shift(1)}
           aria-label="Next month"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] text-cream/70 transition hover:border-gold/40 hover:text-gold"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] text-cream/70 transition hover:border-gold/40 hover:text-gold"
         >
           ›
         </button>
@@ -152,7 +152,7 @@ export default function MonthPanel({
                 {PRAYER_ORDER.map((p) => (
                   <th
                     key={p.key}
-                    className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-cream/60"
+                    className={`px-2 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-cream/60 sm:px-3 ${p.key === "Sunrise" ? "hidden sm:table-cell" : ""}`}
                   >
                     {p.name}
                   </th>
@@ -187,7 +187,7 @@ export default function MonthPanel({
                       return (
                         <td
                           key={p.key}
-                          className="tnum whitespace-nowrap px-3 py-2 text-right text-cream/85"
+                          className={`tnum whitespace-nowrap px-2 py-2 text-right text-[13px] text-cream/85 sm:px-3 sm:text-sm ${p.key === "Sunrise" ? "hidden sm:table-cell" : ""}`}
                         >
                           {d.timings[p.key] ? formatHM(h, m, h12) : "—"}
                         </td>

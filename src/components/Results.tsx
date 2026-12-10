@@ -62,6 +62,8 @@ export default function Results({
   const [tab, setTab] = useState<0 | 1>(0);
   const [monthOpen, setMonthOpen] = useState(false);
   const nextRef = useRef<HTMLDivElement | null>(null);
+  const heroRef = useRef<HTMLDivElement | null>(null);
+  const [heroVisible, setHeroVisible] = useState(true);
   const didAutoScroll = useRef(false);
   // Sound/vibration alerts are independent of OS notification permission —
   // the old code silently disabled them whenever notifications were denied.
@@ -132,6 +134,18 @@ export default function Results({
     saveAlertsEnabled(alertsOn);
   }, [alertsOn]);
 
+  // Sticky mini-countdown appears once the hero scrolls out of view.
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      ([entry]) => setHeroVisible(entry.isIntersecting),
+      { threshold: 0.12 },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
   // Saved alerts survive reload, but iOS still needs one gesture to unlock
   // audio. Prime the element on the user's first tap/key after page load.
   useEffect(() => {
@@ -183,21 +197,25 @@ export default function Results({
         typeof Notification !== "undefined" &&
         Notification.permission === "granted"
       ) {
-        try {
-          new Notification(
-            isReminder
-              ? `${salah.name} in ${reminderMinutes} minutes`
-              : `Time for ${salah.name}`,
-            {
-              body: isReminder
-                ? `${salah.name} at ${formatted} · ${reminderMinutes} min to go`
-                : `${salah.name} is now · ${formatted}`,
-              tag: `salat-${isReminder ? "reminder" : "alert"}-${salah.key}`,
-            },
-          );
-        } catch {
-          /* Safari mobile has no Notification constructor */
-        }
+        const title = isReminder
+          ? `${salah.name} in ${reminderMinutes} minutes`
+          : `Time for ${salah.name}`;
+        const opts: NotificationOptions = {
+          body: isReminder
+            ? `${salah.name} at ${formatted} · ${reminderMinutes} min to go`
+            : `${salah.name} is now · ${formatted}`,
+          tag: `salat-${isReminder ? "reminder" : "alert"}-${salah.key}`,
+        };
+        // Mobile Safari has no Notification constructor — go via the SW registration.
+        void navigator.serviceWorker?.ready
+          .then((reg) => reg.showNotification(title, opts))
+          .catch(() => {
+            try {
+              new Notification(title, opts);
+            } catch {
+              /* no notification surface available */
+            }
+          });
       }
     },
     [alertSound, onAlertError, reminderMinutes],
@@ -306,16 +324,42 @@ export default function Results({
           Offline — showing cached times · Updated {cacheAge}
         </p>
       )}
-      <LocationBar
-        location={location}
-        data={data}
-        now={now}
-        h12={h12}
-        hijriOffset={hijriOffset}
-        style={{ animationDelay: "20ms" }}
-      />
+      {/* Hero first on mobile — countdown is the reason the app was opened. */}
+      <div ref={heroRef} className="scroll-mt-32">
+        <NextPrayer
+          key={`${nextSalah.key}-${isTomorrow ? "tmr" : "today"}`}
+          next={nextSalah}
+          prevName={prevSalah.name}
+          formattedTime={nextFormatted}
+          remaining={remaining}
+          progress={progress}
+          isTomorrow={isTomorrow}
+          style={{ animationDelay: "20ms" }}
+        />
+      </div>
 
-      <IslamicCountdown />
+      {!heroVisible && (
+        <div
+          className="animate-fadeIn fixed inset-x-0 z-20"
+          style={{ top: "calc(env(safe-area-inset-top) + 65px)" }}
+        >
+          <div className="mx-auto max-w-5xl px-4 sm:px-6">
+            <button
+              onClick={() => heroRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              aria-label={`${nextSalah.name} in ${remaining.h} hours ${remaining.m} minutes — back to countdown`}
+              className="surface-strong relative flex min-h-[44px] w-full items-center justify-between gap-3 overflow-hidden rounded-full border px-4 py-2 text-left shadow-xl backdrop-blur-xl"
+            >
+              <span className="min-w-0 truncate text-sm font-semibold text-cream">
+                {nextSalah.name} <span className="tnum font-normal text-cream/60">· {nextFormatted}</span>
+              </span>
+              <span className="tnum shrink-0 font-display text-base font-bold text-gold">
+                {String(remaining.h).padStart(2, "0")}:{String(remaining.m).padStart(2, "0")}:{String(remaining.s).padStart(2, "0")}
+              </span>
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-gold/50" style={{ transform: `scaleX(${progress})`, transformOrigin: "left" }} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {ramadanRange && (
         <FastingCard
@@ -326,17 +370,6 @@ export default function Results({
           tz={tz}
         />
       )}
-
-      <NextPrayer
-        key={`${nextSalah.key}-${isTomorrow ? "tmr" : "today"}`}
-        next={nextSalah}
-        prevName={prevSalah.name}
-        formattedTime={nextFormatted}
-        remaining={remaining}
-        progress={progress}
-        isTomorrow={isTomorrow}
-        style={{ animationDelay: "90ms" }}
-      />
 
       <div className="animate-fadeUp space-y-1.5" style={{ animationDelay: "150ms" }}>
         <button
@@ -361,9 +394,12 @@ export default function Results({
 
       <section id="sec-times" aria-label="Prayer timetable" style={{ animationDelay: "210ms" }} className="animate-fadeUp scroll-mt-32">
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-cream/60">
-            Timetable
-          </h3>
+          <div className="min-w-0">
+            <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-cream/60">
+              Timetable
+            </h3>
+            <p className="truncate text-xs text-cream/55">{location.label}</p>
+          </div>
           <div className="flex items-center gap-2">
             {refreshing && (
               <span
@@ -376,7 +412,7 @@ export default function Results({
             )}
             <button
               onClick={() => setMonthOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] px-3 py-1.5 text-xs font-semibold text-cream/75 transition hover:border-gold/40 hover:text-gold"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--color-glass-border)] bg-[var(--color-glass-bg)] px-3.5 py-2 text-xs font-semibold text-cream/75 transition hover:border-gold/40 hover:text-gold"
             >
               Month view
             </button>
@@ -441,6 +477,17 @@ export default function Results({
           )}
         </div>
       </section>
+
+      <LocationBar
+        location={location}
+        data={data}
+        now={now}
+        h12={h12}
+        hijriOffset={hijriOffset}
+        style={{ animationDelay: "240ms" }}
+      />
+
+      <IslamicCountdown />
 
       {/* Below the fold + heavy dial: lazy + memoized so the 1s tick
           never re-renders it. Loads only when scrolled near. */}
