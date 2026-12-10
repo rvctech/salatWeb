@@ -88,6 +88,11 @@ export default function App() {
       setStatus("idle");
     } catch (e) {
       if (id !== fetchIdRef.current) return;
+      // Remember the chosen location even when timings fail, so the
+      // auto-retry effect can keep retrying for it (first-run devices
+      // have no saved location yet).
+      setLocation(loc);
+      saveLocation(loc);
       setError(
         e instanceof Error ? e.message : "Failed to load prayer times.",
       );
